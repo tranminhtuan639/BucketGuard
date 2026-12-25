@@ -58,3 +58,32 @@ Dừng tại bước tải image. Khởi tạo, đọc policy, admin GET và cle
 ### Tuấn tự kiểm thử trên laptop
 
 Dùng thư mục mới và cổng 9000 trống. Chạy `git clone --branch feature/lab-setup --single-branch https://github.com/tranminhtuan639/BucketGuard.git` rồi `cd BucketGuard`. Làm theo [README](../README.md) trong Bash. Sau bước kiểm tra cấu hình, chạy `docker compose pull minio`. Nếu vẫn unauthorized, dừng và lưu lỗi. Nếu tải được, tiếp tục từ lệnh up, kiểm tra ba dòng admin GET PASS, NoSuchBucketPolicy và Resource của policy ghi. Chạy check_lab.py, nhập y và lưu sáu kết quả cùng admin DELETE PASS cho key PUT thành công. Dừng bằng `docker compose down`. Không gửi .env hay token.
+
+## Cloud mới · 2026-12-25 13:51 UTC (đồng hồ máy Cloud)
+
+Sau fetch, `feature/lab-setup` tại `0a892bd40186f4d80817fa2892f89dfb470ae9a8`. Phiên bản nguồn trùng bản mới nhất đã xuất bản (`cecfgver_6b2e73dffaec8197b588101132cd3e0e`). Danh sách cho phép có quay.io.
+
+`docker compose --env-file .env.example config --quiet` đạt. Lệnh config --images trả đúng image dưới đây. Cả hai lần pull đều thoát với mã 1.
+
+```text
+$ docker pull quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+Error response from daemon: unauthorized: access to the requested resource is not authorized
+```
+
+Kết quả GET tại https://quay.io/v2/ theo thứ tự, chỉ ghi trường access của token ẩn danh.
+
+```text
+minio/minio/manifests/RELEASE.2025-09-07T16-13-09Z 401 Bearer realm="https://quay.io/v2/auth",service="quay.io",scope="repository:minio/minio:pull"
+auth?service=quay.io&scope=repository%3Aminio%2Fminio%3Apull 200 None
+[{'type': 'repository', 'name': 'minio/minio', 'actions': []}]
+minio/minio/manifests/RELEASE.2025-09-07T16-13-09Z 401 Bearer realm="https://quay.io/v2/auth",service="quay.io",scope="repository:minio/minio:pull"
+[{'code': 'UNAUTHORIZED', 'detail': {}, 'message': 'access to the requested resource is not authorized'}]
+```
+
+Manifest vẫn trả 401 khi gửi Bearer token vừa cấp. Chưa xác định nguyên nhân quyền trống hay tag có tồn tại. Compose ps không có container. Dừng trước khi chạy init_lab.py và check_lab.py. Chưa kiểm chứng policy, admin GET, cleanup hoặc trace.
+
+| Bucket | GET kỳ vọng | GET thực tế | PUT kỳ vọng | PUT thực tế |
+|---|---|---|---|---|
+| data-private | 403 | UNKNOWN (chưa chạy) | 403 | UNKNOWN (chưa chạy) |
+| data-public-read | 200 | UNKNOWN (chưa chạy) | 403 | UNKNOWN (chưa chạy) |
+| data-public-write | 403 | UNKNOWN (chưa chạy) | 200 | UNKNOWN (chưa chạy) |
