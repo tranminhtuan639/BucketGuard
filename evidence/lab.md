@@ -35,3 +35,26 @@ UNKNOWN [Errno 111] Connection refused
 2026-12-25T13:42:07.593137+00:00 PUT /data-public-write/probe-write-9ce112f9-1975-416e-a947-a5093892d027.txt expected 200
 UNKNOWN [Errno 111] Connection refused
 ```
+
+## Thử lại trên Cloud · 2026-12-25 13:49 UTC
+
+Nhánh feature/lab-setup tại 03d5317 khớp origin và PR #1. Cấu hình nguồn của máy đang chạy khác phiên bản mới nhất đã xuất bản. Chính sách mạng hiện hành có quay.io trong danh sách cho phép. Không dùng tài khoản registry.
+
+- `docker compose config --quiet` đạt. `docker compose config --images` trả về `quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z`.
+- `docker compose up -d --wait --wait-timeout 75` thất bại hai lần (exit 1). Docker báo `Error response from daemon: unauthorized: access to the requested resource is not authorized`. `docker compose ps` không có container.
+
+| Yêu cầu HTTPS tại quay.io | Kết quả quan sát |
+|---|---|
+| GET /v2/ | HTTP 401, Bearer challenge trỏ tới /v2/auth |
+| GET /v2/minio/minio/manifests/RELEASE.2025-09-07T16-13-09Z không token | HTTP 401, scope repository:minio/minio:pull |
+| GET /v2/auth?service=quay.io&scope=repository%3Aminio%2Fminio%3Apull ẩn danh | HTTP 200, token ghi name=minio/minio và actions=[] |
+| GET cùng manifest kèm Bearer token vừa cấp | HTTP 401 UNAUTHORIZED |
+| GET /api/v1/repository/minio/minio/tag/?specificTag=RELEASE.2025-09-07T16-13-09Z | HTTP 401 Requires authentication |
+
+Quay không cấp quyền pull ẩn danh trong lần thử này. Không có bằng chứng lỗi DNS, TLS hoặc timeout tới registry. Chưa xác định được lý do quyền trống, sự tồn tại của tag hoặc kết nối đến các lớp image.
+
+Dừng tại bước tải image. Khởi tạo, đọc policy, admin GET và cleanup chưa chạy. Cả sáu phép GET/PUT trong bảng trên vẫn UNKNOWN, không có mã HTTP MinIO mới. ECONNREFUSED thuộc lần trước.
+
+### Tuấn tự kiểm thử trên laptop
+
+Dùng thư mục mới và cổng 9000 trống. Chạy `git clone --branch feature/lab-setup --single-branch https://github.com/tranminhtuan639/BucketGuard.git` rồi `cd BucketGuard`. Làm theo [README](../README.md) trong Bash. Sau bước kiểm tra cấu hình, chạy `docker compose pull minio`. Nếu vẫn unauthorized, dừng và lưu lỗi. Nếu tải được, tiếp tục từ lệnh up, kiểm tra ba dòng admin GET PASS, NoSuchBucketPolicy và Resource của policy ghi. Chạy check_lab.py, nhập y và lưu sáu kết quả cùng admin DELETE PASS cho key PUT thành công. Dừng bằng `docker compose down`. Không gửi .env hay token.
